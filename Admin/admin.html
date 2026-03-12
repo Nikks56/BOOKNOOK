@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — BookNook</title>
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+
+<!-- ================================================================
+     LOGIN SCREEN
+================================================================ -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">Book<em>Nook</em></div>
+    <div class="login-role-badge">Administrator</div>
+    <div id="loginError" class="alert alert-error hidden"></div>
+    <div class="form-group">
+      <label class="form-label">Username</label>
+      <input id="adminUser" class="form-input" type="text" placeholder="Admin username" autocomplete="off" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input id="adminPass" class="form-input" type="password" placeholder="••••••••" />
+    </div>
+    <button class="btn btn-primary btn-block btn-lg" onclick="doLogin()">Sign In</button>
+    <div class="login-links">
+      <a href="../receptionist/receptionist.html">Receptionist Login →</a>
+      <a href="../guest/index.html">← Back to Hotel</a>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================
+     DASHBOARD SCREEN
+================================================================ -->
+<div id="dashboardScreen" class="hidden">
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="navbar-brand">Book<em>Nook</em> <span class="role-pill">Admin</span></div>
+    <div class="navbar-right">
+      <span class="staff-name">Administrator</span>
+      <button class="btn btn-danger btn-sm" onclick="doLogout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <!-- LAYOUT -->
+  <div class="dashboard-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-section">OVERVIEW</div>
+      <div class="sidebar-item active" data-section="dashboard" onclick="showSection('dashboard',this)">
+        <span class="si-icon">📊</span> Dashboard
+      </div>
+      <div class="sidebar-section">MANAGEMENT</div>
+      <div class="sidebar-item" data-section="rooms" onclick="showSection('rooms',this)">
+        <span class="si-icon">🏨</span> Manage Rooms
+      </div>
+      <div class="sidebar-item" data-section="reservations" onclick="showSection('reservations',this)">
+        <span class="si-icon">📋</span> Reservations
+      </div>
+      <div class="sidebar-item" data-section="staff" onclick="showSection('staff',this)">
+        <span class="si-icon">👤</span> Receptionist Accounts
+      </div>
+      <div class="sidebar-section">ANALYTICS</div>
+      <div class="sidebar-item" data-section="reports" onclick="showSection('reports',this)">
+        <span class="si-icon">📈</span> Reports
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content" id="mainContent">
+      <div class="loading-state"><div class="loading-spinner"></div><p>Loading…</p></div>
+    </main>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL: Room Form
+================================================================ -->
+<div class="modal-overlay hidden" id="roomFormModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="roomFormTitle">Add Room</h3>
+      <button class="modal-close" onclick="Utils.closeModal('roomFormModal')">✕</button>
+    </div>
+    <div class="modal-body" id="roomFormBody"></div>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL: Add Receptionist
+================================================================ -->
+<div class="modal-overlay hidden" id="staffModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add Receptionist Account</h3>
+      <button class="modal-close" onclick="Utils.closeModal('staffModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">First Name *</label><input id="st_fn" class="form-input" /></div>
+        <div class="form-group"><label class="form-label">Last Name *</label><input id="st_ln" class="form-input" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Email *</label><input id="st_em" class="form-input" type="email" /></div>
+      <div class="form-group"><label class="form-label">Password *</label><input id="st_pw" class="form-input" type="password" placeholder="Min. 6 characters" /></div>
+      <div id="staffErr" class="alert alert-error hidden"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Utils.closeModal('staffModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="createReceptionist()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="../shared/firebase-config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

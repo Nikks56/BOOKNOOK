@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Receptionist — BookNook</title>
+  <link rel="stylesheet" href="receptionist.css" />
+</head>
+<body>
+
+<!-- ================================================================
+     LOGIN SCREEN
+================================================================ -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">Book<em>Nook</em></div>
+    <div class="login-role-badge">Receptionist Portal</div>
+    <div id="loginError" class="alert alert-error hidden"></div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input id="recEmail" class="form-input" type="email" placeholder="staff@booknook.com" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input id="recPass" class="form-input" type="password" placeholder="••••••••" />
+    </div>
+    <button class="btn btn-primary btn-block btn-lg" id="loginBtn" onclick="doLogin()">Sign In</button>
+    <div class="login-links">
+      <a href="../admin/admin.html">Admin Login →</a>
+      <a href="../guest/index.html">← Back to Hotel</a>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================
+     DASHBOARD SCREEN
+================================================================ -->
+<div id="dashboardScreen" class="hidden">
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="navbar-brand">Book<em>Nook</em> <span class="role-pill">Receptionist</span></div>
+    <div class="navbar-right">
+      <span class="staff-name" id="staffName"></span>
+      <button class="btn btn-danger btn-sm" onclick="doLogout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <!-- LAYOUT -->
+  <div class="dashboard-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-section">FRONT DESK</div>
+      <div class="sidebar-item active" data-section="bookings" onclick="showSection('bookings',this)">
+        <span class="si-icon">📋</span> All Bookings
+      </div>
+      <div class="sidebar-item" data-section="walkin" onclick="showSection('walkin',this)">
+        <span class="si-icon">🛎️</span> Walk-in Check-in
+      </div>
+      <div class="sidebar-section">BILLING</div>
+      <div class="sidebar-item" data-section="billing" onclick="showSection('billing',this)">
+        <span class="si-icon">🧾</span> Generate Bill
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content" id="mainContent">
+      <div class="loading-state"><div class="loading-spinner"></div><p>Loading…</p></div>
+    </main>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL: Modify Reservation
+================================================================ -->
+<div class="modal-overlay hidden" id="modifyModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>✏️ Modify Reservation</h3>
+      <button class="modal-close" onclick="Utils.closeModal('modifyModal')">✕</button>
+    </div>
+    <div class="modal-body" id="modifyBody"></div>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL: Bill Generator
+================================================================ -->
+<div class="modal-overlay hidden" id="billModal">
+  <div class="modal modal-xl">
+    <div class="modal-header">
+      <h3>🧾 Generate Bill</h3>
+      <button class="modal-close" onclick="Utils.closeModal('billModal')">✕</button>
+    </div>
+    <div class="modal-body" id="billBody"></div>
+  </div>
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="../shared/firebase-config.js"></script>
+<script src="receptionist.js"></script>
+</body>
+</html>

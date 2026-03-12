@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BookNook — Hotel Reservation</title>
+  <link rel="stylesheet" href="guest.css" />
+</head>
+<body>
+
+<!-- ── NAVBAR ─────────────────────────────────────────────── -->
+<nav class="navbar">
+  <div class="navbar-brand">Book<span>Nook</span></div>
+  <div class="navbar-nav">
+    <a href="#rooms"  class="nav-link">Rooms</a>
+    <a href="#about"  class="nav-link">About</a>
+    <a href="../receptionist/receptionist.html" class="nav-link">Staff Login</a>
+    <button class="btn btn-amber btn-sm" onclick="Utils.openModal('myBookingModal')">My Booking</button>
+  </div>
+  <button class="nav-toggle" onclick="toggleMobileNav()">☰</button>
+</nav>
+
+<!-- ── HERO ──────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-content">
+      <p class="hero-eyebrow">Welcome to BookNook</p>
+      <h1 class="hero-title">Your Perfect<br><em>Stay Awaits</em></h1>
+      <p class="hero-desc">Reserve your ideal room in seconds — no account needed. Comfort, elegance, and simplicity all in one place.</p>
+      <div class="hero-actions">
+        <a href="#rooms" class="btn btn-amber btn-lg">Browse Rooms</a>
+        <button class="btn btn-outline btn-lg" onclick="Utils.openModal('myBookingModal')">Check My Booking</button>
+      </div>
+    </div>
+
+    <!-- Quick Search Widget -->
+    <div class="search-widget">
+      <h3 class="search-widget-title">🔍 Quick Search</h3>
+      <div class="search-grid">
+        <div class="form-group">
+          <label class="form-label">Check-in</label>
+          <input type="date" id="searchCheckIn" class="form-input" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Check-out</label>
+          <input type="date" id="searchCheckOut" class="form-input" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Room Type</label>
+          <select id="searchType" class="form-select">
+            <option value="">All Types</option>
+            <option value="standard">Standard</option>
+            <option value="deluxe">Deluxe</option>
+            <option value="suite">Suite</option>
+            <option value="family">Family</option>
+            <option value="presidential">Presidential</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-search" onclick="applySearch()">Search</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FEATURES STRIP ─────────────────────────────────────── -->
+<div class="features-strip">
+  <div class="feature-item"><span class="feature-icon">🏨</span><div><strong>No Account Needed</strong><p>Book instantly without creating an account.</p></div></div>
+  <div class="feature-item"><span class="feature-icon">✏️</span><div><strong>Easy Modifications</strong><p>Change your dates anytime with ease.</p></div></div>
+  <div class="feature-item"><span class="feature-icon">💳</span><div><strong>Flexible Payment</strong><p>Pay with cash or card — your choice.</p></div></div>
+</div>
+
+<!-- ── ROOMS SECTION ──────────────────────────────────────── -->
+<section id="rooms" class="rooms-section">
+  <div class="section-header">
+    <h2 class="section-title">Our Rooms</h2>
+    <p class="section-sub">Choose from our handpicked selection of rooms</p>
+    <div class="section-line"></div>
+  </div>
+
+  <!-- Availability Legend -->
+  <div class="legend">
+    <div class="legend-item"><span class="dot dot-available"></span>Available</div>
+    <div class="legend-item"><span class="dot dot-booked"></span>Booked</div>
+    <div class="legend-item"><span class="dot dot-reserved"></span>Reserved</div>
+    <div class="legend-item"><span class="dot dot-maintenance"></span>Maintenance</div>
+  </div>
+
+  <!-- Filter Chips -->
+  <div class="filter-bar" id="filterBar">
+    <button class="chip active" data-filter="" onclick="filterRooms(this, '', '')">All</button>
+    <button class="chip" data-filter="standard"     onclick="filterRooms(this,'standard','')">🛏️ Standard</button>
+    <button class="chip" data-filter="deluxe"       onclick="filterRooms(this,'deluxe','')">🛌 Deluxe</button>
+    <button class="chip" data-filter="family"       onclick="filterRooms(this,'family','')">👨‍👩‍👧 Family</button>
+    <button class="chip" data-filter="suite"        onclick="filterRooms(this,'suite','')">🏨 Suite</button>
+    <button class="chip" data-filter="presidential" onclick="filterRooms(this,'presidential','')">👑 Presidential</button>
+    <button class="chip" data-filter="avail"        onclick="filterRooms(this,'','available')">✅ Available Only</button>
+  </div>
+
+  <!-- Rooms Grid -->
+  <div class="rooms-grid" id="roomsGrid">
+    <div class="loading-state">
+      <div class="loading-spinner"></div>
+      <p>Loading rooms…</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── ABOUT ──────────────────────────────────────────────── -->
+<section id="about" class="about-section">
+  <div class="about-inner">
+    <h2>About <em>BookNook</em></h2>
+    <p>BookNook offers a seamless hotel reservation experience. We believe staying somewhere beautiful should start with a beautiful booking process. Every room is carefully maintained and our staff is dedicated to making your stay unforgettable.</p>
+  </div>
+</section>
+
+<!-- ── FOOTER ─────────────────────────────────────────────── -->
+<footer class="footer">
+  <div class="footer-brand">Book<span>Nook</span></div>
+  <p>© 2024 BookNook Hotel. All rights reserved.</p>
+  <div class="footer-links">
+    <a href="../admin/admin.html">Admin</a>
+    <a href="../receptionist/receptionist.html">Receptionist</a>
+  </div>
+</footer>
+
+<!-- ── TOAST CONTAINER ───────────────────────────────────── -->
+<div id="toastContainer" class="toast-container"></div>
+
+<!-- ================================================================
+     MODAL: Room Detail
+================================================================ -->
+<div class="modal-overlay hidden" id="roomDetailModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3 id="roomDetailTitle">Room Details</h3>
+      <button class="modal-close" onclick="Utils.closeModal('roomDetailModal')">✕</button>
+    </div>
+    <div class="modal-body" id="roomDetailBody"></div>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL: Booking (multi-step)
+================================================================ -->
+<div class="modal-overlay hidden" id="bookingModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3 id="bookingModalTitle">Book Your Room</h3>
+      <button class="modal-close" onclick="Utils.closeModal('bookingModal')">✕</button>
+    </div>
+    <div class="modal-body" id="bookingModalBody"></div>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL: My Booking Lookup
+================================================================ -->
+<div class="modal-overlay hidden" id="myBookingModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🔍 Find My Booking</h3>
+      <button class="modal-close" onclick="Utils.closeModal('myBookingModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-intro">Enter your Booking ID and email to view or manage your reservation.</p>
+      <div class="form-group">
+        <label class="form-label">Booking ID</label>
+        <input type="text" id="lookupId" class="form-input" placeholder="e.g. ABC12345" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" id="lookupEmail" class="form-input" placeholder="your@email.com" />
+      </div>
+      <button class="btn btn-primary btn-block" onclick="lookupBooking()">Find Booking</button>
+      <div id="lookupResult" style="margin-top:16px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Firebase SDKs ─────────────────────────────────────── -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<!-- Shared config (Firebase init + BookNookDB + Auth + Utils) -->
+<script src="../shared/firebase-config.js"></script>
+<!-- Guest-specific logic -->
+<script src="guest.js"></script>
+</body>
+</html>
