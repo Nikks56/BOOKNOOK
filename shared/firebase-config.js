@@ -24,8 +24,8 @@ const ref  = (path) => db.ref(path);
 // ================================================================
 //  CONSTANTS
 // ================================================================
-const ADMIN_USERNAME           = "booknook_admin";
-const ADMIN_PASSWORD           = "Admin@2024!";
+const ADMIN_USERNAME           = "admin123";
+const ADMIN_PASSWORD           = "admin123";
 const TAX_RATE                 = 0.12;
 const LATE_CHECKOUT_RATE       = 0.5;
 const LATE_CHECKOUT_FREE_HOURS = 2;

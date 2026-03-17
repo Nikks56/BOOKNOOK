@@ -10,11 +10,11 @@
 
 <!-- ── NAVBAR ─────────────────────────────────────────────── -->
 <nav class="navbar">
-  <div class="navbar-brand">Book<span>Nook</span></div>
+  <a href="#" class="navbar-brand" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">Book<span>Nook</span></a>
   <div class="navbar-nav">
     <a href="#rooms"  class="nav-link">Rooms</a>
     <a href="#about"  class="nav-link">About</a>
-    <a href="../receptionist/receptionist.html" class="nav-link">Staff Login</a>
+    <a href="../Receptionist/receptionist.html" class="nav-link">Staff Login</a>
     <button class="btn btn-amber btn-sm" onclick="Utils.openModal('myBookingModal')">My Booking</button>
   </div>
   <button class="nav-toggle" onclick="toggleMobileNav()">☰</button>
@@ -56,14 +56,17 @@
             <option value="presidential">Presidential</option>
           </select>
         </div>
-        <button class="btn btn-primary btn-search" onclick="applySearch()">Search</button>
+        <div class="form-group">
+          <label class="form-label">&nbsp;</label>
+          <button class="btn btn-primary btn-search" onclick="applySearch()">Search</button>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
 <!-- ── FEATURES STRIP ─────────────────────────────────────── -->
-<div class="features-strip">
+<div class="features-strip reveal">
   <div class="feature-item"><span class="feature-icon">🏨</span><div><strong>No Account Needed</strong><p>Book instantly without creating an account.</p></div></div>
   <div class="feature-item"><span class="feature-icon">✏️</span><div><strong>Easy Modifications</strong><p>Change your dates anytime with ease.</p></div></div>
   <div class="feature-item"><span class="feature-icon">💳</span><div><strong>Flexible Payment</strong><p>Pay with cash or card — your choice.</p></div></div>
@@ -107,9 +110,14 @@
 
 <!-- ── ABOUT ──────────────────────────────────────────────── -->
 <section id="about" class="about-section">
-  <div class="about-inner">
+  <div class="about-inner reveal">
     <h2>About <em>BookNook</em></h2>
     <p>BookNook offers a seamless hotel reservation experience. We believe staying somewhere beautiful should start with a beautiful booking process. Every room is carefully maintained and our staff is dedicated to making your stay unforgettable.</p>
+    <div class="about-divider"></div>
+    <div class="about-creator">
+      <div class="about-creator-label">Designed &amp; Developed by</div>
+      <div class="about-creator-name">Nico Wilferd T. Flores</div>
+    </div>
   </div>
 </section>
 
@@ -118,8 +126,7 @@
   <div class="footer-brand">Book<span>Nook</span></div>
   <p>© 2024 BookNook Hotel. All rights reserved.</p>
   <div class="footer-links">
-    <a href="../admin/admin.html">Admin</a>
-    <a href="../receptionist/receptionist.html">Receptionist</a>
+    <a href="../Receptionist/receptionist.html">Staff Login</a>
   </div>
 </footer>
 
@@ -162,14 +169,10 @@
       <button class="modal-close" onclick="Utils.closeModal('myBookingModal')">✕</button>
     </div>
     <div class="modal-body">
-      <p class="modal-intro">Enter your Booking ID and email to view or manage your reservation.</p>
+      <p class="modal-intro">Enter the Booking ID you received after completing your reservation.</p>
       <div class="form-group">
         <label class="form-label">Booking ID</label>
-        <input type="text" id="lookupId" class="form-input" placeholder="e.g. ABC12345" />
-      </div>
-      <div class="form-group">
-        <label class="form-label">Email Address</label>
-        <input type="email" id="lookupEmail" class="form-input" placeholder="your@email.com" />
+        <input type="text" id="lookupId" class="form-input" placeholder="e.g. ABC12345" style="font-size:18px;text-align:center;letter-spacing:3px;text-transform:uppercase;" />
       </div>
       <button class="btn btn-primary btn-block" onclick="lookupBooking()">Find Booking</button>
       <div id="lookupResult" style="margin-top:16px;"></div>
@@ -182,7 +185,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <!-- Shared config (Firebase init + BookNookDB + Auth + Utils) -->
-<script src="../shared/firebase-config.js"></script>
+<script src="/shared/firebase-config.js"></script>
 <!-- Guest-specific logic -->
 <script src="guest.js"></script>
 </body>

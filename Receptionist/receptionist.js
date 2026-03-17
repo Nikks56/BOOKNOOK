@@ -10,6 +10,7 @@ let billCtx         = {};
 
 // ── Init ─────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
+  initLoginBackground();
   if (Auth.restoreSession() && Auth.role === "receptionist") {
     showDashboard();
   } else {
@@ -67,8 +68,10 @@ async function doLogin() {
 }
 
 function doLogout() {
-  Auth.logout();
+  auth.signOut().catch(() => {});
   sessionStorage.clear();
+  Auth.currentUser = null;
+  Auth.role = null;
   showLoginScreen();
   document.getElementById("recEmail").value = "";
   document.getElementById("recPass").value  = "";
@@ -226,7 +229,7 @@ async function renderWalkIn() {
           </div>
           <div class="form-row">
             <div class="form-group"><label class="form-label">Email *</label><input id="wi_em" class="form-input" type="email" /></div>
-            <div class="form-group"><label class="form-label">Phone *</label><input id="wi_ph" class="form-input" type="tel" placeholder="09XXXXXXXXX" /></div>
+            <div class="form-group"><label class="form-label">Phone *</label>${phoneInputHTML("wi_ph")}</div>
           </div>
         </div>
       </div>
@@ -279,7 +282,7 @@ async function submitWalkIn() {
   const fn     = document.getElementById("wi_fn")?.value.trim();
   const ln     = document.getElementById("wi_ln")?.value.trim();
   const em     = document.getElementById("wi_em")?.value.trim();
-  const ph     = document.getElementById("wi_ph")?.value.trim();
+  const ph     = getPhoneValue("wi_ph");
   const roomId = document.getElementById("wi_room")?.value;
   const ci     = document.getElementById("wi_ci")?.value;
   const co     = document.getElementById("wi_co")?.value;
@@ -475,4 +478,117 @@ async function finalizeBill(reservationId) {
     await refreshData();
     showSection("bookings", document.querySelector('[data-section="bookings"]'));
   } catch (e) { Utils.showToast("Error: " + e.message, "error"); }
+}
+
+// ── Login Background Animation ────────────────────────────────
+function initLoginBackground() {
+  const screen = document.getElementById("loginScreen");
+  if (!screen) return;
+
+  // Add orbs
+  ["login-orb-1","login-orb-2","login-orb-3"].forEach(cls => {
+    const orb = document.createElement("div");
+    orb.className = `login-orb ${cls}`;
+    screen.appendChild(orb);
+  });
+
+  // Add floating particles
+  for (let i = 0; i < 16; i++) {
+    const p = document.createElement("div");
+    p.className = "login-particle";
+    const size = Math.random() * 4 + 2;
+    const duration = Math.random() * 12 + 8;
+    const delay   = Math.random() * 10;
+    const drift   = (Math.random() - 0.5) * 120;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random() * 100}%;
+      bottom:${Math.random() * 20}%;
+      --duration:${duration}s;
+      --delay:${delay}s;
+      --drift:${drift}px;
+      opacity:${Math.random() * 0.5 + 0.2};
+    `;
+    screen.appendChild(p);
+  }
+}
+
+// ================================================================
+//  PHONE INPUT COMPONENT
+//  Usage: phoneInputHTML(id) — renders country selector + number input
+//         getPhoneValue(id)  — returns full phone string e.g. "+63 9171234567"
+// ================================================================
+const COUNTRIES = [
+  { code:"PH", flag:"🇵🇭", name:"Philippines",    dial:"+63",  max:10, placeholder:"9XX XXX XXXX" },
+  { code:"US", flag:"🇺🇸", name:"United States",  dial:"+1",   max:10, placeholder:"XXX XXX XXXX" },
+  { code:"GB", flag:"🇬🇧", name:"United Kingdom", dial:"+44",  max:10, placeholder:"XXXX XXXXXX" },
+  { code:"AU", flag:"🇦🇺", name:"Australia",      dial:"+61",  max:9,  placeholder:"XXX XXX XXX" },
+  { code:"JP", flag:"🇯🇵", name:"Japan",          dial:"+81",  max:10, placeholder:"XX XXXX XXXX" },
+  { code:"KR", flag:"🇰🇷", name:"South Korea",    dial:"+82",  max:10, placeholder:"XX XXXX XXXX" },
+  { code:"CN", flag:"🇨🇳", name:"China",          dial:"+86",  max:11, placeholder:"XXX XXXX XXXX" },
+  { code:"IN", flag:"🇮🇳", name:"India",          dial:"+91",  max:10, placeholder:"XXXXX XXXXX" },
+  { code:"SG", flag:"🇸🇬", name:"Singapore",      dial:"+65",  max:8,  placeholder:"XXXX XXXX" },
+  { code:"MY", flag:"🇲🇾", name:"Malaysia",       dial:"+60",  max:9,  placeholder:"XX XXXX XXXX" },
+  { code:"ID", flag:"🇮🇩", name:"Indonesia",      dial:"+62",  max:12, placeholder:"XXX XXXX XXXX" },
+  { code:"TH", flag:"🇹🇭", name:"Thailand",       dial:"+66",  max:9,  placeholder:"XX XXX XXXX" },
+  { code:"VN", flag:"🇻🇳", name:"Vietnam",        dial:"+84",  max:10, placeholder:"XXX XXX XXXX" },
+  { code:"HK", flag:"🇭🇰", name:"Hong Kong",      dial:"+852", max:8,  placeholder:"XXXX XXXX" },
+  { code:"AE", flag:"🇦🇪", name:"UAE",            dial:"+971", max:9,  placeholder:"XX XXX XXXX" },
+  { code:"SA", flag:"🇸🇦", name:"Saudi Arabia",   dial:"+966", max:9,  placeholder:"XX XXX XXXX" },
+  { code:"DE", flag:"🇩🇪", name:"Germany",        dial:"+49",  max:11, placeholder:"XXXX XXXXXXX" },
+  { code:"FR", flag:"🇫🇷", name:"France",         dial:"+33",  max:9,  placeholder:"X XX XX XX XX" },
+  { code:"IT", flag:"🇮🇹", name:"Italy",          dial:"+39",  max:10, placeholder:"XXX XXX XXXX" },
+  { code:"ES", flag:"🇪🇸", name:"Spain",          dial:"+34",  max:9,  placeholder:"XXX XXX XXX" },
+  { code:"BR", flag:"🇧🇷", name:"Brazil",         dial:"+55",  max:11, placeholder:"XX XXXXX XXXX" },
+  { code:"CA", flag:"🇨🇦", name:"Canada",         dial:"+1",   max:10, placeholder:"XXX XXX XXXX" },
+  { code:"MX", flag:"🇲🇽", name:"Mexico",         dial:"+52",  max:10, placeholder:"XXX XXX XXXX" },
+  { code:"ZA", flag:"🇿🇦", name:"South Africa",   dial:"+27",  max:9,  placeholder:"XX XXX XXXX" },
+  { code:"NG", flag:"🇳🇬", name:"Nigeria",        dial:"+234", max:10, placeholder:"XXX XXX XXXX" },
+];
+
+function phoneInputHTML(id, defaultCode = "PH") {
+  const country = COUNTRIES.find(c => c.code === defaultCode) || COUNTRIES[0];
+  const options = COUNTRIES.map(c =>
+    `<option value="${c.code}" ${c.code === defaultCode ? "selected" : ""}>${c.flag} ${c.name} (${c.dial})</option>`
+  ).join("");
+
+  return `
+    <div class="phone-input-wrap" id="${id}_wrap">
+      <select class="phone-country-select" id="${id}_country" onchange="onPhoneCountryChange('${id}')">
+        ${options}
+      </select>
+      <div class="phone-input-inner">
+        <span class="phone-dial-badge" id="${id}_dial">${country.dial}</span>
+        <input
+          type="tel"
+          id="${id}"
+          class="form-input phone-number-input"
+          placeholder="${country.placeholder}"
+          maxlength="${country.max}"
+          oninput="this.value=this.value.replace(/[^0-9]/g,'')"
+        />
+      </div>
+      <small class="phone-hint" id="${id}_hint">Max ${country.max} digits for ${country.name}</small>
+    </div>`;
+}
+
+function onPhoneCountryChange(id) {
+  const select  = document.getElementById(`${id}_country`);
+  const country = COUNTRIES.find(c => c.code === select.value);
+  if (!country) return;
+  const input = document.getElementById(id);
+  const dial  = document.getElementById(`${id}_dial`);
+  const hint  = document.getElementById(`${id}_hint`);
+  input.maxLength   = country.max;
+  input.placeholder = country.placeholder;
+  input.value       = "";
+  dial.textContent  = country.dial;
+  hint.textContent  = `Max ${country.max} digits for ${country.name}`;
+}
+
+function getPhoneValue(id) {
+  const select  = document.getElementById(`${id}_country`);
+  const country = COUNTRIES.find(c => c.code === select?.value) || COUNTRIES[0];
+  const number  = document.getElementById(id)?.value.trim() || "";
+  return number ? `${country.dial} ${number}` : "";
 }

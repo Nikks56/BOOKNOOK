@@ -9,6 +9,7 @@ let allStaff        = [];
 
 // ── Init: check session on page load ────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
+  initLoginBackground();
   if (Auth.restoreSession() && Auth.role === "admin") {
     showDashboard();
   } else {
@@ -58,8 +59,10 @@ function doLogin() {
 }
 
 function doLogout() {
-  Auth.logout();
+  auth.signOut().catch(() => {});
   sessionStorage.clear();
+  Auth.currentUser = null;
+  Auth.role = null;
   showLoginScreen();
   document.getElementById("adminUser").value = "";
   document.getElementById("adminPass").value = "";
@@ -87,19 +90,19 @@ function showSection(name, el) {
 // ================================================================
 async function renderDashboard() {
   await refreshData();
-  const avail    = allRooms.filter(r => r.status === "available").length;
-  const booked   = allRooms.filter(r => r.status === "booked").length;
-  const reserved = allRooms.filter(r => r.status === "reserved").length;
-  const active   = allReservations.filter(r => r.status === "confirmed").length;
-  const revenue  = allReservations.filter(r => r.status !== "cancelled").reduce((s, r) => s + (r.totalAmount || 0), 0);
+  const avail       = allRooms.filter(r => r.status === "available").length;
+  const occupied    = allRooms.filter(r => r.status === "booked" || r.status === "reserved").length;
+  const maintenance = allRooms.filter(r => r.status === "maintenance").length;
+  const active      = allReservations.filter(r => r.status === "confirmed").length;
+  const revenue     = allReservations.filter(r => r.status !== "cancelled").reduce((s, r) => s + (r.totalAmount || 0), 0);
 
   document.getElementById("mainContent").innerHTML = `
     <div class="page-header"><h1 class="page-title">Dashboard</h1></div>
     <p class="page-sub">Live overview of BookNook operations</p>
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-num">${avail}</div><div class="stat-label">Available Rooms</div></div>
-      <div class="stat-card"><div class="stat-num">${booked}</div><div class="stat-label">Booked Rooms</div></div>
-      <div class="stat-card"><div class="stat-num">${reserved}</div><div class="stat-label">Reserved Rooms</div></div>
+      <div class="stat-card"><div class="stat-num">${occupied}</div><div class="stat-label">Occupied Rooms</div></div>
+      <div class="stat-card"><div class="stat-num">${maintenance}</div><div class="stat-label">Under Maintenance</div></div>
       <div class="stat-card"><div class="stat-num">${active}</div><div class="stat-label">Active Reservations</div></div>
     </div>
     <div class="two-col" style="margin-bottom:24px;">
@@ -110,7 +113,7 @@ async function renderDashboard() {
             <div class="recent-row" style="padding:12px 24px;">
               <div class="recent-row-top">
                 <div><strong>Room ${r.number}</strong> <span style="font-size:12px;color:var(--gray-dark);margin-left:6px;">${r.name}</span></div>
-                <span class="badge badge-${r.status}">${r.status}</span>
+                <span class="badge badge-${r.status === 'reserved' ? 'booked' : r.status}">${(r.status === 'booked' || r.status === 'reserved') ? 'Occupied' : r.status.charAt(0).toUpperCase() + r.status.slice(1)}</span>
               </div>
               <div class="recent-row-sub">Floor ${r.floor} · ${ROOM_TYPES[r.type]?.label || r.type} · ₱${r.price.toLocaleString()}/night</div>
             </div>`).join("")}
@@ -160,7 +163,7 @@ async function renderRooms() {
               <td><strong>${r.number}</strong></td>
               <td>${r.name}</td>
               <td><span class="badge" style="background:var(--gray-light);color:var(--gray-dark);">${ROOM_TYPES[r.type]?.label || r.type}</span></td>
-              <td>${r.beds} (${r.bedType})</td>
+              <td>${r.beds} bed${r.beds>1?"s":""}<small>${Array.isArray(r.bedTypes) ? r.bedTypes.join(", ") : (r.bedType||"")}</small></td>
               <td>${Utils.formatCurrency(r.price)}</td>
               <td>Floor ${r.floor}</td>
               <td><span class="badge badge-${r.status}">${r.status}</span></td>
@@ -181,8 +184,39 @@ async function renderRooms() {
     </div>`;
 }
 
+// ── Bed type options ─────────────────────────────────────────
+const BED_OPTIONS = ["Single","Twin","Double","Queen","King","Bunk Bed","Sofa Bed","Super King"];
+
+function renderBedTypeFields(count, existingTypes = []) {
+  const container = document.getElementById("rf_bedtypes");
+  if (!container) return;
+  container.innerHTML = "";
+  for (let i = 0; i < count; i++) {
+    const val = existingTypes[i] || "";
+    container.innerHTML += `
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+        <span style="font-size:13px;color:var(--gray-dark);min-width:56px;font-weight:500;">Bed ${i+1}</span>
+        <select class="form-select bed-type-select" style="flex:1;">
+          <option value="">— Select type —</option>
+          ${BED_OPTIONS.map(b => `<option value="${b}" ${val===b?"selected":""}>${b}</option>`).join("")}
+        </select>
+      </div>`;
+  }
+}
+
 function openRoomForm(roomId) {
   const room = roomId ? allRooms.find(r => r.id === roomId) : null;
+
+  // Parse existing bedTypes — stored as array or legacy string
+  let existingBedTypes = [];
+  if (room?.bedTypes && Array.isArray(room.bedTypes)) {
+    existingBedTypes = room.bedTypes;
+  } else if (room?.bedType) {
+    existingBedTypes = room.bedType.split(",").map(s => s.trim());
+  }
+
+  const bedCount = room?.beds || 1;
+
   document.getElementById("roomFormTitle").textContent = room ? `Edit Room ${room.number}` : "Add New Room";
   document.getElementById("roomFormBody").innerHTML = `
     <div class="form-row">
@@ -198,30 +232,54 @@ function openRoomForm(roomId) {
       </div>
       <div class="form-group"><label class="form-label">Price per Night (₱) *</label><input id="rf_price" class="form-input" type="number" value="${room?.price || ""}" /></div>
     </div>
-    <div class="form-row">
-      <div class="form-group"><label class="form-label">Number of Beds</label><input id="rf_beds" class="form-input" type="number" value="${room?.beds || 1}" min="1" /></div>
-      <div class="form-group"><label class="form-label">Bed Type</label><input id="rf_bedtype" class="form-input" value="${room?.bedType || ""}" placeholder="King, Queen, Twin…" /></div>
+
+    <div class="form-row" style="align-items:flex-end;">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Number of Beds</label>
+        <input id="rf_beds" class="form-input" type="number" value="${bedCount}" min="1" max="10"
+          oninput="renderBedTypeFields(parseInt(this.value)||1, [])" />
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Max Guests</label>
+        <input id="rf_guests" class="form-input" type="number" value="${room?.maxGuests || 2}" min="1" />
+      </div>
     </div>
-    <div class="form-group"><label class="form-label">Max Guests</label><input id="rf_guests" class="form-input" type="number" value="${room?.maxGuests || 2}" min="1" /></div>
-    <div class="form-group"><label class="form-label">Amenities <span style="font-weight:400;text-transform:none;font-size:11px;">(comma-separated)</span></label>
-      <input id="rf_amenities" class="form-input" value="${(room?.amenities||[]).join(", ")}" placeholder="WiFi, TV, AC…" /></div>
+
+    <div class="form-group" style="margin-top:16px;">
+      <label class="form-label">Bed Types <span style="font-weight:400;text-transform:none;font-size:11px;">(select a type for each bed)</span></label>
+      <div id="rf_bedtypes" style="background:var(--gray-light);border-radius:var(--radius-sm);padding:14px 16px;margin-top:6px;"></div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Amenities <span style="font-weight:400;text-transform:none;font-size:11px;">(comma-separated)</span></label>
+      <input id="rf_amenities" class="form-input" value="${(room?.amenities||[]).join(", ")}" placeholder="WiFi, TV, AC…" />
+    </div>
     <div class="form-group"><label class="form-label">Description</label><textarea id="rf_desc" class="form-textarea">${room?.description || ""}</textarea></div>
     <div style="display:flex;justify-content:flex-end;gap:12px;padding-top:16px;border-top:1px solid var(--gray-light);margin-top:4px;">
       <button class="btn btn-secondary" onclick="Utils.closeModal('roomFormModal')">Cancel</button>
       <button class="btn btn-primary" onclick="saveRoom('${roomId||""}')">Save Room</button>
     </div>`;
+
+  // Render bed type dropdowns after HTML is injected
+  renderBedTypeFields(bedCount, existingBedTypes);
   Utils.openModal("roomFormModal");
 }
 
 async function saveRoom(roomId) {
+  const bedCount   = parseInt(document.getElementById("rf_beds").value) || 1;
+  const bedSelects = document.querySelectorAll(".bed-type-select");
+  const bedTypes   = Array.from(bedSelects).map(s => s.value || "—");
+  const bedType    = bedTypes.join(", "); // e.g. "Queen, King, Bunk Bed, Bunk Bed"
+
   const data = {
     number:      document.getElementById("rf_num").value.trim(),
     name:        document.getElementById("rf_name").value.trim(),
     floor:       parseInt(document.getElementById("rf_floor").value) || 1,
     type:        document.getElementById("rf_type").value,
     price:       parseFloat(document.getElementById("rf_price").value) || 0,
-    beds:        parseInt(document.getElementById("rf_beds").value) || 1,
-    bedType:     document.getElementById("rf_bedtype").value.trim(),
+    beds:        bedCount,
+    bedTypes:    bedTypes,   // array — e.g. ["Queen","King","Bunk Bed","Bunk Bed"]
+    bedType:     bedType,    // string summary — for display
     maxGuests:   parseInt(document.getElementById("rf_guests").value) || 2,
     amenities:   document.getElementById("rf_amenities").value.split(",").map(s => s.trim()).filter(Boolean),
     description: document.getElementById("rf_desc").value.trim(),
@@ -408,4 +466,37 @@ async function renderReports() {
         <div style="font-size:42px;font-family:'Playfair Display',serif;color:var(--forest);">${Utils.formatCurrency(revenue)}</div>
       </div>
     </div>`;
+}
+
+// ── Login Background Animation ────────────────────────────────
+function initLoginBackground() {
+  const screen = document.getElementById("loginScreen");
+  if (!screen) return;
+
+  // Add orbs
+  ["login-orb-1","login-orb-2","login-orb-3"].forEach(cls => {
+    const orb = document.createElement("div");
+    orb.className = `login-orb ${cls}`;
+    screen.appendChild(orb);
+  });
+
+  // Add floating particles
+  for (let i = 0; i < 16; i++) {
+    const p = document.createElement("div");
+    p.className = "login-particle";
+    const size = Math.random() * 4 + 2;
+    const duration = Math.random() * 12 + 8;
+    const delay   = Math.random() * 10;
+    const drift   = (Math.random() - 0.5) * 120;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random() * 100}%;
+      bottom:${Math.random() * 20}%;
+      --duration:${duration}s;
+      --delay:${delay}s;
+      --drift:${drift}px;
+      opacity:${Math.random() * 0.5 + 0.2};
+    `;
+    screen.appendChild(p);
+  }
 }

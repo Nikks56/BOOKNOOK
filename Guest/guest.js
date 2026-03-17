@@ -13,10 +13,47 @@ let activeStatus  = "";
 // ── Init ─────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", async () => {
   initDateInputs();
+  initHeroBackground();
   await BookNookDB.seedRoomsIfEmpty();
   await loadRooms();
   setupModalDismiss();
+  setTimeout(initScrollReveal, 400);
 });
+
+// ── Hero Background Animation ─────────────────────────────────
+function initHeroBackground() {
+  const hero = document.querySelector(".hero");
+  if (!hero) return;
+
+  // Add light orbs
+  ["hero-orb-1","hero-orb-2","hero-orb-3"].forEach(cls => {
+    const orb = document.createElement("div");
+    orb.className = `hero-orb ${cls}`;
+    hero.appendChild(orb);
+  });
+
+  // Add floating particles
+  const particleCount = 18;
+  for (let i = 0; i < particleCount; i++) {
+    const p = document.createElement("div");
+    p.className = "hero-particle";
+    const size = Math.random() * 4 + 2;
+    const left = Math.random() * 100;
+    const duration = Math.random() * 12 + 8;
+    const delay = Math.random() * 10;
+    const drift = (Math.random() - 0.5) * 120;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${left}%;
+      bottom:${Math.random() * 20}%;
+      --duration:${duration}s;
+      --delay:${delay}s;
+      --drift:${drift}px;
+      opacity:${Math.random() * 0.5 + 0.2};
+    `;
+    hero.appendChild(p);
+  }
+}
 
 function initDateInputs() {
   const today    = Utils.getToday();
@@ -56,6 +93,7 @@ function renderRooms(rooms) {
     return;
   }
   grid.innerHTML = rooms.map(roomCardHTML).join("");
+  setTimeout(initScrollReveal, 50);
 }
 
 function roomCardHTML(room) {
@@ -265,7 +303,7 @@ function renderStep() {
       </div>
       <div class="form-row">
         <div class="form-group"><label class="form-label">Email *</label><input id="g_em" class="form-input" type="email" placeholder="you@email.com" /></div>
-        <div class="form-group"><label class="form-label">Phone *</label><input id="g_ph" class="form-input" type="tel" placeholder="09XXXXXXXXX" /></div>
+        <div class="form-group"><label class="form-label">Phone *</label>${phoneInputHTML("g_ph")}</div>
       </div>
       <div class="booking-summary">
         <div class="summary-row"><span>Room ${currentRoom.number} — ${currentRoom.name}</span><span></span></div>
@@ -318,7 +356,7 @@ async function confirmBooking() {
   const fn = document.getElementById("g_fn")?.value.trim();
   const ln = document.getElementById("g_ln")?.value.trim();
   const em = document.getElementById("g_em")?.value.trim();
-  const ph = document.getElementById("g_ph")?.value.trim();
+  const ph = getPhoneValue("g_ph");
   if (!fn || !ln || !em || !ph) { Utils.showToast("Please fill in all required fields.", "error"); return; }
   if (!/\S+@\S+\.\S+/.test(em)) { Utils.showToast("Please enter a valid email address.", "error"); return; }
 
@@ -374,37 +412,43 @@ function showConfirmation(id, data) {
 
 // ── My Booking Lookup ────────────────────────────────────────
 async function lookupBooking() {
-  const inputId = document.getElementById("lookupId")?.value.trim();
-  const email   = document.getElementById("lookupEmail")?.value.trim();
+  const inputId = document.getElementById("lookupId")?.value.trim().toUpperCase();
   const el      = document.getElementById("lookupResult");
-  if (!inputId || !email) { el.innerHTML = `<div class="info-box error">Please enter both fields.</div>`; return; }
+  if (!inputId) { el.innerHTML = `<div class="info-box error">Please enter your Booking ID.</div>`; return; }
 
   el.innerHTML = `<div style="text-align:center;padding:12px;color:var(--gray-dark);font-size:13px;">🔍 Searching…</div>`;
 
   try {
-    const snap = await db.collection("reservations").get();
-    const all  = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const snap = await ref("reservations").once("value");
+    const all  = snapToArray(snap);
     const found = all.find(r =>
-      (r.id.slice(-8).toUpperCase() === inputId.toUpperCase() || r.id === inputId) &&
-      r.guest?.email?.toLowerCase() === email.toLowerCase()
+      r.id.slice(-8).toUpperCase() === inputId ||
+      r.id.toUpperCase() === inputId
     );
 
-    if (!found) { el.innerHTML = `<div class="info-box error">No booking found. Please check your Booking ID and email.</div>`; return; }
+    if (!found) {
+      el.innerHTML = `<div class="info-box error">No booking found for ID <strong>${inputId}</strong>. Please check and try again.</div>`;
+      return;
+    }
 
-    const room = allRooms.find(r => r.id === found.roomId) || { number:"?", name:"Unknown" };
+    const room = allRooms.find(r => r.id === found.roomId) || { number:"?", name:"Unknown", price: 0 };
     el.innerHTML = `
       <div style="border:1.5px solid var(--fern);border-radius:var(--radius-sm);padding:16px;margin-top:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <strong>${found.guest.firstName} ${found.guest.lastName}</strong>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div>
+            <div style="font-weight:600;font-size:15px;">${found.guest?.firstName || ""} ${found.guest?.lastName || ""}</div>
+            <div style="font-size:12px;color:var(--gray-dark);">${found.guest?.email || ""} · ${found.guest?.phone || ""}</div>
+          </div>
           <span class="badge badge-${found.status}">${found.status}</span>
         </div>
-        <div style="font-size:13px;color:var(--gray-dark);margin-bottom:4px;">Room ${room.number} — ${room.name}</div>
+        <div style="font-size:13px;color:var(--gray-dark);margin-bottom:4px;">🏨 Room ${room.number} — ${room.name}</div>
         <div style="font-size:13px;margin-bottom:4px;">📅 ${Utils.formatDate(found.checkIn)} → ${Utils.formatDate(found.checkOut)}</div>
-        <div style="font-size:13px;margin-bottom:14px;">💰 ₱${Number(found.totalAmount||0).toLocaleString()}</div>
+        <div style="font-size:13px;margin-bottom:4px;">🌙 ${found.nights || Utils.getNights(found.checkIn, found.checkOut)} nights</div>
+        <div style="font-size:13px;margin-bottom:14px;">💰 ${Utils.formatCurrency(found.totalAmount)}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${found.status === "confirmed" ? `
             <button class="btn btn-secondary btn-sm" onclick="openModify('${found.id}','${found.roomId}',${room.price||0})">✏️ Modify</button>
-            <button class="btn btn-danger btn-sm"    onclick="cancelMyBooking('${found.id}')">✕ Cancel</button>` : ""}
+            <button class="btn btn-danger btn-sm" onclick="cancelMyBooking('${found.id}')">✕ Cancel</button>` : ""}
         </div>
       </div>`;
   } catch (e) {
@@ -469,4 +513,93 @@ function setupModalDismiss() {
       document.body.style.overflow = "";
     }
   });
+}
+
+// ── Scroll Reveal ─────────────────────────────────────────────
+function initScrollReveal() {
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(el => {
+      if (el.isIntersecting) {
+        el.target.classList.add("visible");
+        observer.unobserve(el.target);
+      }
+    });
+  }, { threshold: 0.12 });
+
+  document.querySelectorAll(
+    ".feature-item, .room-card, .section-header, .filter-bar, .about-inner, .legend"
+  ).forEach(el => {
+    el.classList.add("reveal");
+    observer.observe(el);
+  });
+}
+
+// ================================================================
+//  PHONE INPUT COMPONENT
+// ================================================================
+const COUNTRIES = [
+  { code:"PH", flag:"🇵🇭", name:"Philippines",    dial:"+63",  max:10, placeholder:"9XX XXX XXXX" },
+  { code:"US", flag:"🇺🇸", name:"United States",  dial:"+1",   max:10, placeholder:"XXX XXX XXXX" },
+  { code:"GB", flag:"🇬🇧", name:"United Kingdom", dial:"+44",  max:10, placeholder:"XXXX XXXXXX"  },
+  { code:"AU", flag:"🇦🇺", name:"Australia",      dial:"+61",  max:9,  placeholder:"XXX XXX XXX"  },
+  { code:"JP", flag:"🇯🇵", name:"Japan",          dial:"+81",  max:10, placeholder:"XX XXXX XXXX" },
+  { code:"KR", flag:"🇰🇷", name:"South Korea",    dial:"+82",  max:10, placeholder:"XX XXXX XXXX" },
+  { code:"CN", flag:"🇨🇳", name:"China",          dial:"+86",  max:11, placeholder:"XXX XXXX XXXX"},
+  { code:"IN", flag:"🇮🇳", name:"India",          dial:"+91",  max:10, placeholder:"XXXXX XXXXX"  },
+  { code:"SG", flag:"🇸🇬", name:"Singapore",      dial:"+65",  max:8,  placeholder:"XXXX XXXX"    },
+  { code:"MY", flag:"🇲🇾", name:"Malaysia",       dial:"+60",  max:9,  placeholder:"XX XXXX XXXX" },
+  { code:"ID", flag:"🇮🇩", name:"Indonesia",      dial:"+62",  max:12, placeholder:"XXX XXXX XXXX"},
+  { code:"TH", flag:"🇹🇭", name:"Thailand",       dial:"+66",  max:9,  placeholder:"XX XXX XXXX"  },
+  { code:"VN", flag:"🇻🇳", name:"Vietnam",        dial:"+84",  max:10, placeholder:"XXX XXX XXXX" },
+  { code:"HK", flag:"🇭🇰", name:"Hong Kong",      dial:"+852", max:8,  placeholder:"XXXX XXXX"    },
+  { code:"AE", flag:"🇦🇪", name:"UAE",            dial:"+971", max:9,  placeholder:"XX XXX XXXX"  },
+  { code:"SA", flag:"🇸🇦", name:"Saudi Arabia",   dial:"+966", max:9,  placeholder:"XX XXX XXXX"  },
+  { code:"DE", flag:"🇩🇪", name:"Germany",        dial:"+49",  max:11, placeholder:"XXXX XXXXXXX" },
+  { code:"FR", flag:"🇫🇷", name:"France",         dial:"+33",  max:9,  placeholder:"X XX XX XX XX"},
+  { code:"IT", flag:"🇮🇹", name:"Italy",          dial:"+39",  max:10, placeholder:"XXX XXX XXXX" },
+  { code:"ES", flag:"🇪🇸", name:"Spain",          dial:"+34",  max:9,  placeholder:"XXX XXX XXX"  },
+  { code:"BR", flag:"🇧🇷", name:"Brazil",         dial:"+55",  max:11, placeholder:"XX XXXXX XXXX"},
+  { code:"CA", flag:"🇨🇦", name:"Canada",         dial:"+1",   max:10, placeholder:"XXX XXX XXXX" },
+  { code:"MX", flag:"🇲🇽", name:"Mexico",         dial:"+52",  max:10, placeholder:"XXX XXX XXXX" },
+  { code:"ZA", flag:"🇿🇦", name:"South Africa",   dial:"+27",  max:9,  placeholder:"XX XXX XXXX"  },
+  { code:"NG", flag:"🇳🇬", name:"Nigeria",        dial:"+234", max:10, placeholder:"XXX XXX XXXX" },
+];
+
+function phoneInputHTML(id, defaultCode = "PH") {
+  const country = COUNTRIES.find(c => c.code === defaultCode) || COUNTRIES[0];
+  const options = COUNTRIES.map(c =>
+    `<option value="${c.code}" ${c.code === defaultCode ? "selected" : ""}>${c.flag} ${c.name} (${c.dial})</option>`
+  ).join("");
+  return `
+    <div class="phone-input-wrap" id="${id}_wrap">
+      <select class="phone-country-select" id="${id}_country" onchange="onPhoneCountryChange('${id}')">
+        ${options}
+      </select>
+      <div class="phone-input-inner">
+        <span class="phone-dial-badge" id="${id}_dial">${country.dial}</span>
+        <input type="tel" id="${id}" class="phone-number-input"
+          placeholder="${country.placeholder}"
+          maxlength="${country.max}"
+          oninput="this.value=this.value.replace(/[^0-9]/g,'')" />
+      </div>
+      <small class="phone-hint" id="${id}_hint">Max ${country.max} digits · ${country.name}</small>
+    </div>`;
+}
+
+function onPhoneCountryChange(id) {
+  const sel     = document.getElementById(`${id}_country`);
+  const country = COUNTRIES.find(c => c.code === sel.value);
+  if (!country) return;
+  document.getElementById(id).maxLength    = country.max;
+  document.getElementById(id).placeholder  = country.placeholder;
+  document.getElementById(id).value        = "";
+  document.getElementById(`${id}_dial`).textContent = country.dial;
+  document.getElementById(`${id}_hint`).textContent = `Max ${country.max} digits · ${country.name}`;
+}
+
+function getPhoneValue(id) {
+  const sel     = document.getElementById(`${id}_country`);
+  const country = COUNTRIES.find(c => c.code === sel?.value) || COUNTRIES[0];
+  const number  = document.getElementById(id)?.value.trim() || "";
+  return number ? `${country.dial} ${number}` : "";
 }

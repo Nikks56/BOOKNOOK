@@ -11,7 +11,7 @@
 <!-- ================================================================
      LOGIN SCREEN
 ================================================================ -->
-<div id="loginScreen">
+<div id="loginScreen" class="hidden">
   <div class="login-card">
     <div class="login-logo">Book<em>Nook</em></div>
     <div class="login-role-badge">Receptionist Portal</div>
@@ -26,8 +26,8 @@
     </div>
     <button class="btn btn-primary btn-block btn-lg" id="loginBtn" onclick="doLogin()">Sign In</button>
     <div class="login-links">
-      <a href="../admin/admin.html">Admin Login →</a>
-      <a href="../guest/index.html">← Back to Hotel</a>
+      <a href="../Admin/admin.html">Admin Login →</a>
+      <a href="../Guest/index.html">← Back to Hotel</a>
     </div>
   </div>
 </div>
@@ -103,7 +103,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-<script src="../shared/firebase-config.js"></script>
+<script src="/shared/firebase-config.js"></script>
 <script src="receptionist.js"></script>
 </body>
 </html>
