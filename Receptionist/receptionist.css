@@ -187,10 +187,13 @@ tbody td small { font-size:12px; color:var(--gray-dark); display:block; }
 
 /* Print */
 @media print {
-  .navbar, .sidebar, .modal-footer, .no-print { display:none !important; }
+  /* Dedicated print window is used for bills (see printBill() in receptionist.js).
+     This rule is a fallback only — it hides all page chrome just in case. */
+  .navbar, .sidebar, .modal-footer, .no-print,
+  .dashboard-layout, .toast-container { display:none !important; }
   .modal-overlay { position:static !important; background:none !important; padding:0 !important; }
-  .modal { box-shadow:none !important; max-width:100% !important; }
-  .bill-layout { grid-template-columns:1fr !important; }
+  .modal         { box-shadow:none !important; max-width:100% !important; border:none !important; }
+  .bill-layout   { grid-template-columns:1fr !important; }
   .bill-layout > *:first-child { display:none !important; }
 }
 

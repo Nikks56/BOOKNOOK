@@ -42,7 +42,7 @@
     <div class="navbar-brand">Book<em>Nook</em> <span class="role-pill">Admin</span></div>
     <div class="navbar-right">
       <span class="staff-name">Administrator</span>
-      <button class="btn btn-danger btn-sm" onclick="doLogout()">Sign Out</button>
+      <button class="btn btn-danger btn-sm" onclick="Utils.openModal('signOutModal')">Sign Out</button>
     </div>
   </nav>
 
@@ -112,6 +112,53 @@
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="Utils.closeModal('staffModal')">Cancel</button>
       <button class="btn btn-primary" onclick="createReceptionist()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL: Change Receptionist Password
+================================================================ -->
+<div class="modal-overlay hidden" id="changePassModal">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header">
+      <h3>🔑 Change Password</h3>
+      <button class="modal-close" onclick="Utils.closeModal('changePassModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="changePassName" style="margin-bottom:16px;font-weight:600;font-size:15px;"></p>
+      <div class="form-group">
+        <label class="form-label">New Password *</label>
+        <input id="cp_pw" class="form-input" type="password" placeholder="Min. 6 characters" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm Password *</label>
+        <input id="cp_pw2" class="form-input" type="password" placeholder="Repeat new password" />
+      </div>
+      <div id="changePassErr" class="alert alert-error hidden"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Utils.closeModal('changePassModal')">Cancel</button>
+      <button id="changePassBtn" class="btn btn-primary" onclick="changePassword()">Save Password</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODAL: Confirm Sign Out
+================================================================ -->
+<div class="modal-overlay hidden" id="signOutModal">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-header">
+      <h3>Sign Out</h3>
+      <button class="modal-close" onclick="Utils.closeModal('signOutModal')">✕</button>
+    </div>
+    <div class="modal-body" style="text-align:center;padding:24px 32px;">
+      <p style="font-size:16px;margin-bottom:24px;">Do you want to sign out?</p>
+      <div style="display:flex;gap:12px;justify-content:center;">
+        <button class="btn btn-secondary" style="min-width:80px;" onclick="Utils.closeModal('signOutModal')">No</button>
+        <button class="btn btn-danger"    style="min-width:80px;" onclick="Auth.logout('admin.html')">Yes</button>
+      </div>
     </div>
   </div>
 </div>

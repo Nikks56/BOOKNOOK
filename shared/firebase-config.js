@@ -15,17 +15,60 @@ const firebaseConfig = {
   measurementId:     "G-TGSZM4CGZT"
 };
 
-if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+// ================================================================
+//  FIREBASE APP INSTANCES
+//  Each portal gets its own named Firebase app so that auth state
+//  is fully isolated between tabs. db and ref are also created from
+//  the same app instance as auth — this is required so Security Rules
+//  can match the auth token to the DB request correctly.
+// ================================================================
+// Detect current portal from the URL path before initializing apps.
+const _currentPage = window.location.pathname.toLowerCase();
+const _isAdmin      = _currentPage.includes("admin");
+const _isReception  = _currentPage.includes("receptionist");
 
-const db   = firebase.database();
-const auth = firebase.auth();
-const ref  = (path) => db.ref(path);
+// ── App + Auth + DB setup ────────────────────────────────────
+// Each staff portal gets its own Firebase app instance so that auth
+// state (sign-in / sign-out) is fully isolated between tabs.
+//
+// IMPORTANT: db and ref must come from the SAME app instance as auth.
+// Firebase Security Rules evaluate the auth token of the app making
+// the DB request — if auth lives on "adminApp" but the DB request
+// comes from the default app, Firebase sees it as unauthenticated.
+//
+// Guest portal uses the default app (no staff auth needed).
+
+let auth;
+let db;
+let secondaryAuth = null;
+
+if (_isAdmin) {
+  const adminApp = firebase.apps.find(a => a.name === "adminApp")
+                || firebase.initializeApp(firebaseConfig, "adminApp");
+  auth = adminApp.auth();
+  db   = adminApp.database();
+  // Secondary app: creates receptionist accounts without replacing
+  // the admin's own auth session.
+  const secondaryApp = firebase.apps.find(a => a.name === "secondary")
+                    || firebase.initializeApp(firebaseConfig, "secondary");
+  secondaryAuth = secondaryApp.auth();
+} else if (_isReception) {
+  const receptionApp = firebase.apps.find(a => a.name === "receptionApp")
+                    || firebase.initializeApp(firebaseConfig, "receptionApp");
+  auth = receptionApp.auth();
+  db   = receptionApp.database();
+} else {
+  // Guest portal — default app for both auth and DB.
+  if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+  auth = firebase.auth();
+  db   = firebase.database();
+}
+
+const ref = (path) => db.ref(path);
 
 // ================================================================
 //  CONSTANTS
 // ================================================================
-const ADMIN_USERNAME           = "admin123";
-const ADMIN_PASSWORD           = "admin123";
 const TAX_RATE                 = 0.12;
 const LATE_CHECKOUT_RATE       = 0.5;
 const LATE_CHECKOUT_FREE_HOURS = 2;
@@ -102,15 +145,43 @@ const BookNookDB = {
 
   /* ── RESERVATIONS ───────────────────────────────────────── */
   async createReservation(data) {
+    const roomRef      = ref(`rooms/${data.roomId}`);
+    const targetStatus = data.type === "reservation" ? "reserved" : "booked";
+
+    // ── Step 1: Check the room is still available ────────────────────
+    // Read the current room status fresh from the server.
+    const roomSnap = await roomRef.once("value");
+    if (!roomSnap.exists()) {
+      throw new Error("Room not found. Please try again.");
+    }
+    if (roomSnap.val().status !== "available") {
+      throw new Error(
+        "Sorry, this room is no longer available. " +
+        "Please choose a different room."
+      );
+    }
+
+    // ── Step 2: Claim the room ───────────────────────────────────────
+    // The Security Rules enforce that only an available room can be set
+    // to booked/reserved by an unauthenticated user, so a simultaneous
+    // second booking will be rejected by Firebase at the rules level.
+    await roomRef.update({ status: targetStatus });
+
+    // ── Step 3: Write the reservation ───────────────────────────────
+    // If this fails for any reason, roll the room back to available.
     const newRef = ref("reservations").push();
-    await newRef.set({
-      ...data,
-      status:        "confirmed",
-      modifications: 0,
-      createdAt:     Date.now()
-    });
-    const roomStatus = data.type === "reservation" ? "reserved" : "booked";
-    await ref(`rooms/${data.roomId}`).update({ status: roomStatus });
+    try {
+      await newRef.set({
+        ...data,
+        status:        "confirmed",
+        modifications: 0,
+        createdAt:     Date.now()
+      });
+    } catch (writeError) {
+      await roomRef.update({ status: "available" }).catch(() => {});
+      throw writeError;
+    }
+
     return newRef.key;
   },
 
@@ -152,17 +223,47 @@ const BookNookDB = {
   },
 
   async addReceptionist(data) {
-    const cred = await auth.createUserWithEmailAndPassword(data.email, data.password);
+    // Use the secondary app so the admin's own auth session is not
+    // replaced by the newly created receptionist account.
+    const cred = await secondaryAuth.createUserWithEmailAndPassword(data.email, data.password);
     await ref(`staff/${cred.user.uid}`).set({
       firstName: data.firstName, lastName: data.lastName,
       email: data.email, role: "receptionist", active: true,
+      // Store current password so admin can re-authenticate as this
+      // receptionist via secondaryAuth when changing their password.
+      // This is the only client-side mechanism available without the
+      // Firebase Admin SDK.
+      currentPassword: data.password,
       createdAt: Date.now()
     });
+    // Sign the secondary app out immediately — it only exists to create accounts.
+    await secondaryAuth.signOut();
     return cred.user.uid;
   },
 
   async toggleReceptionistStatus(id, active) {
     return ref(`staff/${id}`).update({ active });
+  },
+
+  async changeReceptionistPassword(uid, newPassword) {
+    // Fetch the receptionist's email and stored current password.
+    const snap = await ref(`staff/${uid}`).once("value");
+    if (!snap.exists()) throw new Error("Staff record not found.");
+    const { email, currentPassword } = snap.val();
+    if (!currentPassword) throw new Error("No stored credentials for this account. Please delete and recreate the account.");
+
+    // Use secondaryAuth to sign in as the receptionist, then update
+    // their password — all without disturbing the admin's session.
+    try {
+      await secondaryAuth.signInWithEmailAndPassword(email, currentPassword);
+      await secondaryAuth.currentUser.updatePassword(newPassword);
+      // Update the stored password so future changes still work.
+      await ref(`staff/${uid}`).update({ currentPassword: newPassword });
+      await secondaryAuth.signOut();
+    } catch (e) {
+      await secondaryAuth.signOut().catch(() => {});
+      throw new Error("Password change failed: " + e.message);
+    }
   },
 
   /* ── BILLING ────────────────────────────────────────────── */
@@ -183,6 +284,12 @@ const BookNookDB = {
 
   /* ── SEED ───────────────────────────────────────────────── */
   async seedRoomsIfEmpty() {
+    // Seeding writes to /rooms, which requires admin auth under the new rules.
+    // Only attempt if a user is currently signed in.
+    if (!auth.currentUser) {
+      console.warn("seedRoomsIfEmpty: skipped — no authenticated user.");
+      return;
+    }
     const snap = await ref("rooms").once("value");
     if (snap.exists()) return;
     const updates = {};
@@ -216,19 +323,41 @@ const Auth = {
     return this.currentUser;
   },
 
-  adminLogin(username, password) {
-    if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD)
-      throw new Error("Invalid administrator credentials.");
+  async adminLogin(email, password) {
+    const cred = await auth.signInWithEmailAndPassword(email, password);
+    const snap = await ref(`staff/${cred.user.uid}`).once("value");
+    if (!snap.exists()) {
+      await auth.signOut();
+      throw new Error("No staff record found for this account.");
+    }
+    const data = snap.val();
+    if (data.role !== "admin") {
+      await auth.signOut();
+      throw new Error("This account does not have administrator access.");
+    }
+    if (data.active === false) {
+      await auth.signOut();
+      throw new Error("This administrator account has been deactivated.");
+    }
     this.role        = "admin";
-    this.currentUser = { displayName: "Administrator" };
+    this.currentUser = { uid: cred.user.uid, ...data };
     sessionStorage.setItem("booknook_role", "admin");
     sessionStorage.setItem("booknook_user", JSON.stringify(this.currentUser));
     return true;
   },
 
-  logout(redirectPath = "../guest/index.html") {
-    auth.signOut().catch(() => {});
+  async logout(redirectPath = "../Guest/index.html") {
+    // Await signOut so Firebase finishes before we navigate away.
+    // A receptionist sign-out should only end THEIR session — never
+    // affect any other portal. Because each portal is a separate page
+    // load with its own Firebase Auth state, this is already isolated;
+    // the key fix is that we no longer call auth.signOut() from ad-hoc
+    // doLogout() functions scattered across portals — all signOut calls
+    // now flow through here.
+    try { await auth.signOut(); } catch (_) {}
     sessionStorage.clear();
+    this.role        = null;
+    this.currentUser = null;
     window.location.href = redirectPath;
   },
 

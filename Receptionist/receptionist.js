@@ -11,11 +11,21 @@ let billCtx         = {};
 // ── Init ─────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
   initLoginBackground();
-  if (Auth.restoreSession() && Auth.role === "receptionist") {
-    showDashboard();
-  } else {
-    showLoginScreen();
-  }
+
+  // Wait for Firebase Auth to confirm the session before deciding which
+  // screen to show. restoreSession() alone only reads sessionStorage but
+  // does not prove Firebase Auth is live, so authenticated DB reads would
+  // be denied on page refresh without this check.
+  auth.onAuthStateChanged(async (firebaseUser) => {
+    if (firebaseUser && Auth.restoreSession() && Auth.role === "receptionist") {
+      await showDashboard();
+    } else {
+      Auth.role        = null;
+      Auth.currentUser = null;
+      showLoginScreen();
+    }
+  });
+
   document.addEventListener("keydown", e => {
     if (e.key === "Enter" && !document.getElementById("loginScreen").classList.contains("hidden")) {
       doLogin();
@@ -68,15 +78,7 @@ async function doLogin() {
 }
 
 function doLogout() {
-  auth.signOut().catch(() => {});
-  sessionStorage.clear();
-  Auth.currentUser = null;
-  Auth.role = null;
-  showLoginScreen();
-  document.getElementById("recEmail").value = "";
-  document.getElementById("recPass").value  = "";
-  document.getElementById("loginBtn").textContent = "Sign In";
-  document.getElementById("loginBtn").disabled = false;
+  Utils.openModal("signOutModal");
 }
 
 // ── Data ─────────────────────────────────────────────────────
@@ -381,7 +383,7 @@ async function openBill(reservationId) {
             : `Extra charge: <strong>${Utils.formatCurrency(lateCharge)}</strong>`}
         </div>` : ""}
         <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--gray-light);display:flex;flex-direction:column;gap:10px;">
-          <button class="btn btn-secondary no-print" onclick="window.print()">🖨️ Print Bill</button>
+          <button class="btn btn-secondary no-print" onclick="printBill()">🖨️ Print Bill</button>
           <button class="btn btn-primary" onclick="finalizeBill('${reservationId}')">✅ Finalize & Check Out</button>
         </div>
       </div>
@@ -401,6 +403,47 @@ function addMisc() {
     <input class="form-input" type="number" placeholder="Amount" style="max-width:110px;" oninput="miscCharges[${idx}].amount=parseFloat(this.value)||0;refreshBill()" />
     <button class="btn btn-sm btn-danger no-print" onclick="this.closest('.misc-row').remove();miscCharges.splice(${idx},1);refreshBill()">✕</button>`;
   document.getElementById("miscList").appendChild(row);
+}
+
+function printBill() {
+  // Open a dedicated popup containing only the bill preview HTML.
+  // This guarantees exactly one sheet prints with no page chrome,
+  // regardless of browser print settings.
+  const billHTML = document.getElementById("billPreview")?.innerHTML;
+  if (!billHTML) return;
+
+  const win = window.open("", "_blank", "width=700,height=900");
+  win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>BookNook — Bill</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap');
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; font-size: 14px; color: #1a1a1a; background: #fff; padding: 40px; max-width: 600px; margin: 0 auto; }
+    .bill-preview-header { text-align: center; margin-bottom: 24px; }
+    .bill-logo { font-family: 'Playfair Display', serif; font-size: 28px; color: #8B6914; }
+    .bill-subtitle { font-size: 12px; color: #666; margin-top: 4px; letter-spacing: 1px; text-transform: uppercase; }
+    .bill-datetime { font-size: 12px; color: #999; margin-top: 4px; }
+    .bill-guest { margin: 20px 0 8px; border-top: 1px solid #eee; padding-top: 16px; }
+    .bill-guest-name { font-weight: 600; font-size: 16px; }
+    .bill-guest-sub { font-size: 12px; color: #666; margin-top: 2px; }
+    .bill-room { font-size: 13px; color: #555; margin: 12px 0 16px; padding-bottom: 16px; border-bottom: 1px solid #eee; }
+    .bill-row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13px; }
+    .bill-divider { border: none; border-top: 1px solid #ddd; margin: 10px 0; }
+    .bill-total-row { display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; padding: 8px 0; }
+    .bill-total-amount { color: #8B6914; }
+    .bill-pay-method { font-size: 12px; color: #666; margin-top: 8px; }
+    .bill-preview-footer { text-align: center; margin-top: 32px; font-size: 12px; color: #999; border-top: 1px solid #eee; padding-top: 16px; }
+  </style>
+</head>
+<body>${billHTML}</body>
+</html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+  win.close();
 }
 
 function refreshBill() {

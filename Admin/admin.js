@@ -59,13 +59,7 @@ function doLogin() {
 }
 
 function doLogout() {
-  auth.signOut().catch(() => {});
-  sessionStorage.clear();
-  Auth.currentUser = null;
-  Auth.role = null;
-  showLoginScreen();
-  document.getElementById("adminUser").value = "";
-  document.getElementById("adminPass").value = "";
+  Utils.openModal("signOutModal");
 }
 
 // ── Data ─────────────────────────────────────────────────────
@@ -379,7 +373,10 @@ async function renderStaff() {
               <td>${s.email}</td>
               <td><span class="badge ${s.active?"badge-confirmed":"badge-cancelled"}">${s.active?"Active":"Inactive"}</span></td>
               <td style="font-size:12px;">${s.createdAt ? Utils.formatDate(new Date(s.createdAt)) : "—"}</td>
-              <td><button class="btn btn-sm ${s.active?"btn-danger":"btn-primary"}" onclick="toggleStaff('${s.id}',${!s.active})">${s.active?"Deactivate":"Activate"}</button></td>
+              <td style="display:flex;gap:6px;">
+                <button class="btn btn-sm ${s.active?"btn-danger":"btn-primary"}" onclick="toggleStaff('${s.id}',${!s.active})">${s.active?"Deactivate":"Activate"}</button>
+                <button class="btn btn-sm btn-secondary" onclick="openChangePassword('${s.id}','${s.firstName} ${s.lastName}')">🔑 Password</button>
+              </td>
             </tr>`).join("") || `<tr><td colspan="5" style="text-align:center;padding:48px;color:var(--gray-dark);">No receptionist accounts yet.</td></tr>`}
           </tbody>
         </table>
@@ -408,6 +405,42 @@ async function toggleStaff(id, active) {
   await BookNookDB.toggleReceptionistStatus(id, active);
   Utils.showToast(`Account ${active ? "activated" : "deactivated"}.`, "success");
   await renderStaff();
+}
+
+let _changePassUid = null;
+
+function openChangePassword(uid, name) {
+  _changePassUid = uid;
+  document.getElementById("changePassName").textContent = name;
+  document.getElementById("cp_pw").value  = "";
+  document.getElementById("cp_pw2").value = "";
+  document.getElementById("changePassErr").classList.add("hidden");
+  document.getElementById("changePassBtn").textContent = "Save Password";
+  document.getElementById("changePassBtn").disabled    = false;
+  Utils.openModal("changePassModal");
+}
+
+async function changePassword() {
+  const pw    = document.getElementById("cp_pw").value;
+  const pw2   = document.getElementById("cp_pw2").value;
+  const errEl = document.getElementById("changePassErr");
+  const btn   = document.getElementById("changePassBtn");
+  errEl.classList.add("hidden");
+  if (!pw)           { errEl.textContent = "Please enter a new password."; errEl.classList.remove("hidden"); return; }
+  if (pw.length < 6) { errEl.textContent = "Password must be at least 6 characters."; errEl.classList.remove("hidden"); return; }
+  if (pw !== pw2)    { errEl.textContent = "Passwords do not match."; errEl.classList.remove("hidden"); return; }
+  btn.textContent = "Saving…";
+  btn.disabled = true;
+  try {
+    await BookNookDB.changeReceptionistPassword(_changePassUid, pw);
+    Utils.closeModal("changePassModal");
+    Utils.showToast("Password changed successfully!", "success");
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove("hidden");
+    btn.textContent = "Save Password";
+    btn.disabled = false;
+  }
 }
 
 // ================================================================

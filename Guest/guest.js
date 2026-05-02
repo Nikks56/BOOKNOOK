@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   initDateInputs();
   initHeroBackground();
   await BookNookDB.seedRoomsIfEmpty();
-  await loadRooms();
+  startRoomsListener();   // real-time listener — auto-updates on checkout
   setupModalDismiss();
   setTimeout(initScrollReveal, 400);
 });
@@ -71,8 +71,20 @@ function initDateInputs() {
 }
 
 // ── Load & Render Rooms ──────────────────────────────────────
-async function loadRooms() {
-  allRooms = await BookNookDB.getRooms();
+// Real-time listener — updates the room grid the instant any room
+// status changes in Firebase (e.g. when a receptionist checks a guest out).
+function startRoomsListener() {
+  ref("rooms").on("value", snap => {
+    allRooms = snap.exists()
+      ? Object.entries(snap.val()).map(([id, data]) => ({ id, ...data }))
+      : [];
+    renderRooms(applyFilters(allRooms));
+  });
+}
+
+// Kept for places in the code that call loadRooms() after booking/modify.
+// Re-render from the already-live allRooms cache — no extra fetch needed.
+function loadRooms() {
   renderRooms(applyFilters(allRooms));
 }
 
@@ -447,7 +459,7 @@ async function lookupBooking() {
         <div style="font-size:13px;margin-bottom:14px;">💰 ${Utils.formatCurrency(found.totalAmount)}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${found.status === "confirmed" ? `
-            <button class="btn btn-secondary btn-sm" onclick="openModify('${found.id}','${found.roomId}',${room.price||0})">✏️ Modify</button>
+            <button class="btn btn-secondary btn-sm" onclick="openModify('${found.id}')">✏️ Modify</button>
             <button class="btn btn-danger btn-sm" onclick="cancelMyBooking('${found.id}')">✕ Cancel</button>` : ""}
         </div>
       </div>`;
@@ -464,10 +476,9 @@ async function cancelMyBooking(id) {
   await loadRooms();
 }
 
-function openModify(reservationId, roomId, roomPrice) {
-  const res = null; // we'll fetch inline
+function openModify(reservationId) {
   document.getElementById("lookupResult").innerHTML += `
-    <div id="modifyForm" style="margin-top:12px;border:1.5px solid var(--amber);border-radius:var(--radius-sm);padding:16px;">
+    <div id="modifyForm" data-reservation-id="${reservationId}" style="margin-top:12px;border:1.5px solid var(--amber);border-radius:var(--radius-sm);padding:16px;">
       <div class="info-box warning" style="margin-bottom:12px;font-size:13px;">
         ⚠️ Each modification adds a fee of ₱${MODIFICATION_FEE.toLocaleString()}.
       </div>
@@ -479,21 +490,29 @@ function openModify(reservationId, roomId, roomPrice) {
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
         <button class="btn btn-secondary btn-sm" onclick="document.getElementById('modifyForm').remove()">← Back</button>
-        <button class="btn btn-amber btn-sm" onclick="submitModify('${reservationId}',${roomPrice})">Save Changes</button>
+        <button class="btn btn-amber btn-sm" onclick="submitModify()">Save Changes</button>
       </div>
     </div>`;
 }
 
-async function submitModify(reservationId, roomPrice) {
+async function submitModify() {
   const ci = document.getElementById("mod_ci")?.value;
   const co = document.getElementById("mod_co")?.value;
   if (!ci || !co || co <= ci) { Utils.showToast("Invalid dates.", "error"); return; }
-  const res = await BookNookDB.getReservation(reservationId);
+
+  const reservationId = document.getElementById("modifyForm")?.dataset.reservationId;
+  if (!reservationId) { Utils.showToast("Could not find reservation.", "error"); return; }
+
+  const res  = await BookNookDB.getReservation(reservationId);
+  if (!res)  { Utils.showToast("Reservation not found.", "error"); return; }
+  const room = await BookNookDB.getRoom(res.roomId);
+  if (!room) { Utils.showToast("Room not found.", "error"); return; }
+
   const mods   = (res.modifications || 0) + 1;
   const nights = Utils.getNights(ci, co);
   await BookNookDB.updateReservation(reservationId, {
     checkIn: ci, checkOut: co, nights,
-    totalAmount: roomPrice * nights + mods * MODIFICATION_FEE,
+    totalAmount: room.price * nights + mods * MODIFICATION_FEE,
     modifications: mods
   });
   Utils.showToast("Reservation modified successfully!", "success");
